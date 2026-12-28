@@ -4,6 +4,7 @@ import helmet from "helmet";
 import morgan from "morgan";
 import { env } from "./config/env.js";
 import { getDB } from "./config/db.js";
+import { authCheckRouter } from "./modules/auth/auth.route.js";
 
 export const app = express();
 
@@ -36,6 +37,9 @@ app.get("/api/health", async (_req: Request, res: Response) => {
     });
   }
 });
+
+// Better Auth JWT + RBAC verification endpoints
+app.use("/api/auth-check", authCheckRouter);
 
 // 404 handler
 app.use((req: Request, res: Response) => {

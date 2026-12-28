@@ -6,7 +6,7 @@ async function bootstrap() {
   try {
     await connectDB();
     app.listen(env.PORT, () => {
-      console.log(`VitalDrop server listening on [invalid URL]`);
+      console.log(`VitalDrop server listening on port ${env.PORT}`);
     });
   } catch (error) {
     console.error("Failed to start server:", error);

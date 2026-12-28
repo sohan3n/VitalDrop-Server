@@ -13,9 +13,11 @@ export async function connectDB(): Promise<Db> {
   // Verify connectivity
   await dbInstance.command({ ping: 1 });
 
-  // Core unique indexes for data integrity & idempotency
+  // Core unique indexes for data integrity & idempotency.
+  // `user` is the collection Better Auth's MongoDB adapter writes to
+  // (usePlural is false by default) — Express reads the same one.
   await Promise.all([
-    dbInstance.collection("users").createIndex({ email: 1 }, { unique: true }),
+    dbInstance.collection("user").createIndex({ email: 1 }, { unique: true }),
     dbInstance
       .collection("fundings")
       .createIndex({ transactionId: 1 }, { unique: true }),
