@@ -3,7 +3,7 @@ import cors from "cors";
 import helmet from "helmet";
 import morgan from "morgan";
 import { env } from "./config/env.js";
-import { getDB } from "./config/db.js";
+import { connectDB, getDB } from "./config/db.js";
 import { authCheckRouter } from "./modules/auth/auth.route.js";
 
 export const app = express();
@@ -11,7 +11,16 @@ export const app = express();
 app.use(helmet());
 app.use(
   cors({
-    origin: [env.CLIENT_URL],
+    // Comma-separated origins supported (prod + preview + local). Requests
+    // without an `Origin` header (curl, health checks, server-to-server)
+    // are always allowed — they are not browser cross-origin requests.
+    origin: (origin, callback) => {
+      if (!origin) {
+        callback(null, true);
+        return;
+      }
+      callback(null, env.CLIENT_ORIGINS.includes(origin));
+    },
     credentials: true,
     allowedHeaders: ["Content-Type", "Authorization"],
     methods: ["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
@@ -19,6 +28,27 @@ app.use(
 );
 app.use(express.json({ limit: "1mb" }));
 app.use(morgan(env.NODE_ENV === "production" ? "combined" : "dev"));
+
+/**
+ * Serverless safety net: Vercel never runs `app.listen()`, so every
+ * invocation must guarantee an active DB connection before any route runs.
+ * Concurrent cold starts share one cached connection promise; a failure
+ * answers with a clean JSON 503 instead of crashing the process.
+ */
+app.use(async (_req: Request, res: Response, next: NextFunction) => {
+  try {
+    await connectDB();
+    next();
+  } catch (error) {
+    console.error("Database unavailable:", error);
+    if (!res.headersSent) {
+      res.status(503).json({
+        success: false,
+        message: "Database unavailable. Please try again shortly.",
+      });
+    }
+  }
+});
 
 app.get("/api/health", async (_req: Request, res: Response) => {
   try {
