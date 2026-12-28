@@ -1,0 +1,17 @@
+import { app } from "./app.js";
+import { connectDB } from "./config/db.js";
+import { env } from "./config/env.js";
+
+async function bootstrap() {
+  try {
+    await connectDB();
+    app.listen(env.PORT, () => {
+      console.log(`VitalDrop server listening on [invalid URL]`);
+    });
+  } catch (error) {
+    console.error("Failed to start server:", error);
+    process.exit(1);
+  }
+}
+
+bootstrap();
