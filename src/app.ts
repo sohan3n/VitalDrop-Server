@@ -5,6 +5,7 @@ import morgan from "morgan";
 import { env } from "./config/env.js";
 import { connectDB, getDB } from "./config/db.js";
 import { authCheckRouter } from "./modules/auth/auth.route.js";
+import { contactRouter } from "./modules/contact/contact.route.js";
 
 export const app = express();
 
@@ -71,6 +72,9 @@ app.get("/api/health", async (_req: Request, res: Response) => {
 // Better Auth JWT + RBAC verification endpoints
 app.use("/api/auth-check", authCheckRouter);
 
+// Public contact form (Zod-validated, no auth required)
+app.use("/api/contact", contactRouter);
+
 // 404 handler
 app.use((req: Request, res: Response) => {
   res.status(404).json({
@@ -80,10 +84,26 @@ app.use((req: Request, res: Response) => {
 });
 
 // Global error handler
-app.use((err: Error, _req: Request, res: Response, _next: NextFunction) => {
-  console.error("Unhandled error:", err);
-  res.status(500).json({
-    success: false,
-    message: env.NODE_ENV === "production" ? "Internal server error" : err.message,
-  });
-});
+app.use(
+  (
+    err: Error & { type?: string; statusCode?: number },
+    _req: Request,
+    res: Response,
+    _next: NextFunction
+  ) => {
+    // Malformed JSON body → clean 400 instead of a generic 500.
+    if (err.type === "entity.parse.failed") {
+      res.status(400).json({
+        success: false,
+        message: "Invalid JSON body. Please check your request payload.",
+      });
+      return;
+    }
+
+    console.error("Unhandled error:", err);
+    res.status(err.statusCode && err.statusCode >= 400 ? err.statusCode : 500).json({
+      success: false,
+      message: env.NODE_ENV === "production" ? "Internal server error" : err.message,
+    });
+  }
+);
