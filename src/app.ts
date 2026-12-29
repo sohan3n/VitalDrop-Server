@@ -51,6 +51,11 @@ app.use(async (_req: Request, res: Response, next: NextFunction) => {
   }
 });
 
+// Root greeting route (Vercel serves `/` directly from this module).
+app.get("/", (_req: Request, res: Response) => {
+  res.status(200).json({ success: true, service: "VitalDrop API", status: "running" });
+});
+
 app.get("/api/health", async (_req: Request, res: Response) => {
   try {
     await getDB().command({ ping: 1 });
@@ -107,3 +112,6 @@ app.use(
     });
   }
 );
+
+// Vercel serverless entry (also re-exported by `api/index.ts`).
+export default app;
