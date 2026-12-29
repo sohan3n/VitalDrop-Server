@@ -1,5 +1,6 @@
 import type { NextFunction, Request, Response } from "express";
-import { createRemoteJWKSet, jwtVerify, type JWTPayload } from "jose";
+// Type-only import: erased at compile time, so no runtime require("jose") is emitted.
+import type { JWTVerifyGetKey, JWTPayload } from "jose";
 import { env } from "../config/env.js";
 import { getDB } from "../config/db.js";
 import type { AuthenticatedUser } from "../types/express.js";
@@ -11,18 +12,31 @@ import type { AuthenticatedUser } from "../types/express.js";
  */
 export const USER_COLLECTION = "user";
 
-let remoteJwks: ReturnType<typeof createRemoteJWKSet> | null = null;
+let joseModulePromise: Promise<typeof import("jose")> | null = null;
+
+/** Lazy singleton loader for `jose`. */
+function loadJose(): Promise<typeof import("jose")> {
+  if (!joseModulePromise) {
+    // Dynamic import works in both CommonJS and ESM runtimes (prevents ERR_REQUIRE_ESM on Vercel).
+    joseModulePromise = import("jose");
+  }
+  return joseModulePromise;
+}
+
+let remoteJwksPromise: Promise<JWTVerifyGetKey> | null = null;
 
 /** Lazily created + cached JWKS client (one HTTP cache for the process). */
-function getRemoteJwks(): ReturnType<typeof createRemoteJWKSet> {
-  if (!remoteJwks) {
-    remoteJwks = createRemoteJWKSet(new URL(env.JWKS_URL), {
-      // Refresh if the signing keys rotate.
-      cooldownDuration: 30_000,
-      cacheMaxAge: 10 * 60_000,
-    });
+function getRemoteJwks(): Promise<JWTVerifyGetKey> {
+  if (!remoteJwksPromise) {
+    remoteJwksPromise = loadJose().then(({ createRemoteJWKSet }) =>
+      createRemoteJWKSet(new URL(env.JWKS_URL), {
+        // Refresh if the signing keys rotate.
+        cooldownDuration: 30_000,
+        cacheMaxAge: 10 * 60_000,
+      })
+    );
   }
-  return remoteJwks;
+  return remoteJwksPromise;
 }
 
 function isJwksFetchFailure(error: unknown): boolean {
@@ -84,7 +98,8 @@ export async function verifyToken(
 
     let payload: JWTPayload;
     try {
-      const verified = await jwtVerify(token, getRemoteJwks());
+      const { jwtVerify } = await loadJose();
+      const verified = await jwtVerify(token, await getRemoteJwks());
       payload = verified.payload;
     } catch (error) {
       if (isJwksFetchFailure(error)) {
