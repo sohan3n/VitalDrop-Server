@@ -3,7 +3,7 @@ import { Router, type Request, type Response } from "express";
 import Stripe from "stripe";
 
 import { getDB } from "../../config/db.js";
-import { verifyJWT } from "../../middlewares/auth.js";
+import { verifyToken } from "../../middlewares/auth.js";
 import { validateCreatePayment } from "./funding.validation.js";
 
 export const fundingRouter = Router();
@@ -91,7 +91,7 @@ async function upsertCompletedFunding(record: {
 }
 
 // GET /api/fundings — paginated list + total amount (private)
-fundingRouter.get("/", verifyJWT, async (req: Request, res: Response) => {
+fundingRouter.get("/", verifyToken, async (req: Request, res: Response) => {
   try {
     const page = Math.max(1, Number(req.query.page) || 1);
     const limit = Math.min(50, Math.max(1, Number(req.query.limit) || 10));
@@ -136,7 +136,7 @@ fundingRouter.get("/", verifyJWT, async (req: Request, res: Response) => {
 // POST /api/fundings/create-payment — create Stripe or SSLCommerz checkout URL
 fundingRouter.post(
   "/create-payment",
-  verifyJWT,
+  verifyToken,
   async (req: Request, res: Response) => {
     try {
       const validation = validateCreatePayment(req.body);
@@ -284,7 +284,7 @@ fundingRouter.post(
 // GET /api/fundings/stripe/verify?session_id=... — idempotent Stripe verification
 fundingRouter.get(
   "/stripe/verify",
-  verifyJWT,
+  verifyToken,
   async (req: Request, res: Response) => {
     try {
       const sessionId = String(req.query.session_id ?? "").trim();
