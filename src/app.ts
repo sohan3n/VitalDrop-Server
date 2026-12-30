@@ -12,6 +12,7 @@ import { adminRouter } from "./modules/admin/admin.route.js";
 import { donorRouter } from "./modules/donor/donor.route.js";
 import { statsRouter } from "./modules/stats/stats.route.js";
 import { fundingRouter } from "./modules/funding/funding.route.js";
+import { chatRouter } from "./modules/chat/chat.route.js";
 
 export const app = express();
 
@@ -106,6 +107,8 @@ app.use(express.urlencoded({ extended: true }));
 
 // Mount route:
 app.use("/api/fundings", fundingRouter);
+
+app.use("/api/chat", chatRouter);
 
 // 404 handler
 app.use((req: Request, res: Response) => {
