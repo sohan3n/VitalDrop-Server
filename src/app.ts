@@ -9,6 +9,8 @@ import { contactRouter } from "./modules/contact/contact.route.js";
 import { requestRouter } from "./modules/request/request.route.js";
 import { userRouter } from "./modules/user/user.route.js";
 import { adminRouter } from "./modules/admin/admin.route.js";
+import { donorRouter } from "./modules/donor/donor.route.js";
+import { statsRouter } from "./modules/stats/stats.route.js";
 
 export const app = express();
 
@@ -91,6 +93,12 @@ app.use("/api/users", userRouter);
 
 // Admin-only user management
 app.use("/api/admin", adminRouter);
+
+// Public donor search
+app.use("/api/donors", donorRouter);
+
+// Admin & Volunteer dashboard statistics & charts
+app.use("/api/dashboard", statsRouter);
 
 // 404 handler
 app.use((req: Request, res: Response) => {
