@@ -25,12 +25,9 @@ statsRouter.get(
             .collection("fundings")
             .aggregate<{ total: number }>([
               {
-                $match: {
-                  $or: [
-                    { status: { $in: ["paid", "succeeded", "completed", "VALID"] } },
-                    { status: { $exists: false } },
-                  ],
-                },
+                // Field-name alignment: the funding writer and seed both store
+                // status: "completed" only — match GET /api/fundings exactly.
+                $match: { status: "completed" },
               },
               { $group: { _id: null, total: { $sum: "$amount" } } },
             ])

@@ -1,4 +1,5 @@
 import type { NextFunction, Request, Response } from "express";
+import { ObjectId } from "mongodb";
 // Type-only import: erased at compile time, so no runtime require("jose") is emitted.
 import type { JWTVerifyGetKey, JWTPayload } from "jose";
 import { env } from "../config/env.js";
@@ -65,7 +66,11 @@ function normalizeUser(doc: Record<string, unknown>): AuthenticatedUser {
     district: asString(doc.district),
     upazila: asString(doc.upazila),
     avatar: asString(doc.avatar),
-    lastDonationDate: asString(doc.lastDonationDate),
+    // Tolerate legacy BSON Date values (e.g. older seed runs) by normalizing to YYYY-MM-DD.
+    lastDonationDate:
+      doc.lastDonationDate instanceof Date
+        ? doc.lastDonationDate.toISOString().slice(0, 10)
+        : asString(doc.lastDonationDate),
     isAvailable: doc.isAvailable !== false,
   };
 }
@@ -138,7 +143,15 @@ export async function verifyToken(
       doc = await collection.findOne({ email });
     }
     if (!doc && subject) {
-      doc = await collection.findOne({ email: subject });
+      // `sub` is the user id, not an email — try _id (string and ObjectId forms),
+      // then fall back to a legacy email-shaped subject.
+      doc = await collection.findOne({ _id: subject as unknown as ObjectId });
+      if (!doc && ObjectId.isValid(subject)) {
+        doc = await collection.findOne({ _id: new ObjectId(subject) });
+      }
+      if (!doc) {
+        doc = await collection.findOne({ email: subject });
+      }
     }
 
     if (!doc) {
@@ -180,6 +193,13 @@ export function verifyAdmin(req: Request, res: Response, next: NextFunction): vo
     res.status(403).json({ success: false, message: "Admin access required." });
     return;
   }
+  if (req.user.status === "blocked") {
+    res.status(403).json({
+      success: false,
+      message: "Your account is blocked. Contact an administrator.",
+    });
+    return;
+  }
   next();
 }
 
@@ -195,6 +215,13 @@ export function verifyAdminOrVolunteer(
   }
   if (req.user.role !== "admin" && req.user.role !== "volunteer") {
     res.status(403).json({ success: false, message: "Admin or volunteer access required." });
+    return;
+  }
+  if (req.user.status === "blocked") {
+    res.status(403).json({
+      success: false,
+      message: "Your account is blocked. Contact an administrator.",
+    });
     return;
   }
   next();

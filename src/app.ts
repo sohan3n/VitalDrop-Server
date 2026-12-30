@@ -3,7 +3,7 @@ import cors from "cors";
 import helmet from "helmet";
 import morgan from "morgan";
 import { env } from "./config/env.js";
-import { connectDB, getDB } from "./config/db.js";
+import { ensureMongoConnected, getDB } from "./config/db.js";
 import { authCheckRouter } from "./modules/auth/auth.route.js";
 import { contactRouter } from "./modules/contact/contact.route.js";
 import { requestRouter } from "./modules/request/request.route.js";
@@ -35,6 +35,8 @@ app.use(
   })
 );
 app.use(express.json({ limit: "1mb" }));
+// SSLCommerz posts form callbacks — urlencoded parsing must run BEFORE all routes.
+app.use(express.urlencoded({ extended: true }));
 app.use(morgan(env.NODE_ENV === "production" ? "combined" : "dev"));
 
 /**
@@ -45,7 +47,7 @@ app.use(morgan(env.NODE_ENV === "production" ? "combined" : "dev"));
  */
 app.use(async (_req: Request, res: Response, next: NextFunction) => {
   try {
-    await connectDB();
+    await ensureMongoConnected();
     next();
   } catch (error) {
     console.error("Database unavailable:", error);
@@ -101,9 +103,6 @@ app.use("/api/donors", donorRouter);
 
 // Admin & Volunteer dashboard statistics & charts
 app.use("/api/dashboard", statsRouter);
-
-// Ensure this sits next to app.use(express.json()):
-app.use(express.urlencoded({ extended: true }));
 
 // Mount route:
 app.use("/api/fundings", fundingRouter);

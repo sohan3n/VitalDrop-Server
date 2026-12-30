@@ -140,6 +140,10 @@ chatRouter.post("/", async (req: Request, res: Response) => {
         parts: [{ text: m.content.slice(0, 600) }],
       }));
 
+    // 15s timeout so a hung Gemini upstream falls back instead of stalling
+    // until the serverless function timeout.
+    const geminiController = new AbortController();
+    const geminiTimeout = setTimeout(() => geminiController.abort(), 15_000);
     const geminiRes = await fetch(
       `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash:generateContent?key=${encodeURIComponent(
         apiKey
@@ -160,8 +164,10 @@ chatRouter.post("/", async (req: Request, res: Response) => {
             maxOutputTokens: 350,
           },
         }),
+        signal: geminiController.signal,
       }
     );
+    clearTimeout(geminiTimeout);
 
     if (!geminiRes.ok) {
       console.warn(

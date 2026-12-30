@@ -1,7 +1,7 @@
 import { MongoClient, Db } from "mongodb";
 import { env } from "./env.js";
 
-const client = new MongoClient(env.MONGODB_URI);
+let client = new MongoClient(env.MONGODB_URI);
 
 let dbInstance: Db | null = null;
 /**
@@ -10,6 +10,7 @@ let dbInstance: Db | null = null;
  * opening parallel connections (and a failed attempt can be retried).
  */
 let connectionPromise: Promise<Db> | null = null;
+let lastVerifiedAt = 0;
 
 export function connectDB(): Promise<Db> {
   // Warm instance: reuse immediately.
@@ -32,6 +33,7 @@ export function connectDB(): Promise<Db> {
       ]);
 
       dbInstance = db;
+      lastVerifiedAt = Date.now();
       console.log(`MongoDB connected: ${env.DB_NAME}`);
       return db;
     })().catch((error) => {
@@ -42,6 +44,45 @@ export function connectDB(): Promise<Db> {
   }
 
   return connectionPromise;
+}
+
+function isDeadTopology(error: unknown): boolean {
+  if (!(error instanceof Error)) return false;
+  return (
+    error.name === "MongoTopologyClosedError" ||
+    error.name === "MongoNetworkError" ||
+    error.name === "MongoServerSelectionError" ||
+    error.message.includes("topology was closed")
+  );
+}
+
+/**
+ * Serverless safety net against stale/dead topologies on warm Vercel
+ * instances: ping at most once per 30s; if the topology is closed, drop the
+ * client and rebuild a fresh connection instead of failing every request.
+ */
+export async function ensureMongoConnected(): Promise<Db> {
+  if (!dbInstance) return connectDB();
+  if (Date.now() - lastVerifiedAt < 30_000) return dbInstance;
+
+  try {
+    await dbInstance.command({ ping: 1 });
+    lastVerifiedAt = Date.now();
+    return dbInstance;
+  } catch (error) {
+    if (!isDeadTopology(error)) throw error;
+    console.error("MongoDB topology closed — rebuilding connection:", error);
+    dbInstance = null;
+    connectionPromise = null;
+    lastVerifiedAt = 0;
+    try {
+      await client.close(true);
+    } catch {
+      // Client already dead — nothing to close.
+    }
+    client = new MongoClient(env.MONGODB_URI);
+    return connectDB();
+  }
 }
 
 export function getDB(): Db {

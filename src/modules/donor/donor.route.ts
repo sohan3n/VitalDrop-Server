@@ -7,6 +7,14 @@ const USER_COLLECTION = "user";
 const COOLDOWN_DAYS = 90;
 
 function computeEligibility(lastDonationDate: unknown) {
+  // Tolerate legacy BSON Date values (older seed runs) as well as YYYY-MM-DD strings.
+  if (lastDonationDate instanceof Date) {
+    const diffDays = Math.floor(
+      (Date.now() - lastDonationDate.getTime()) / (1000 * 60 * 60 * 24)
+    );
+    const remaining = Math.max(0, COOLDOWN_DAYS - diffDays);
+    return { isEligible: remaining === 0, daysUntilEligible: remaining };
+  }
   if (typeof lastDonationDate !== "string" || !lastDonationDate.trim()) {
     return { isEligible: true, daysUntilEligible: 0 };
   }
@@ -42,7 +50,11 @@ donorRouter.get("/search", async (req: Request, res: Response) => {
       return;
     }
 
-    const filter: Record<string, unknown> = { status: "active" };
+    // Active donors only: role "donor" (or legacy docs with no role field).
+    const filter: Record<string, unknown> = {
+      status: "active",
+      $or: [{ role: "donor" }, { role: { $exists: false } }],
+    };
 
     if (bloodGroup) {
       if (!(BLOOD_GROUPS as readonly string[]).includes(bloodGroup)) {
@@ -81,7 +93,12 @@ donorRouter.get("/search", async (req: Request, res: Response) => {
         bloodGroup: String(doc.bloodGroup ?? ""),
         district: String(doc.district ?? ""),
         upazila: String(doc.upazila ?? ""),
-        lastDonationDate: String(doc.lastDonationDate ?? ""),
+        lastDonationDate:
+          doc.lastDonationDate instanceof Date
+            ? doc.lastDonationDate.toISOString().slice(0, 10)
+            : typeof doc.lastDonationDate === "string"
+              ? doc.lastDonationDate
+              : "",
         isAvailable: doc.isAvailable !== false,
         role: String(doc.role ?? "donor"),
         isEligible: eligibility.isEligible,

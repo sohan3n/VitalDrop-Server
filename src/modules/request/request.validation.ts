@@ -38,10 +38,18 @@ export const createRequestSchema = z.object({
   contactPhone: z.string().trim().max(25).optional().default(""),
 });
 
-export const updateRequestSchema = createRequestSchema.partial().refine(
-  (data) => Object.keys(data).length > 0,
-  { message: "Provide at least one field to update" }
-);
+// Re-declare the defaulted fields WITHOUT defaults: `.partial()` alone would
+// keep `.default("standard")` / `.default("")`, so every partial edit would
+// silently reset urgency and wipe contactPhone in the `$set`.
+export const updateRequestSchema = createRequestSchema
+  .partial()
+  .extend({
+    urgency: z.enum(URGENCY_LEVELS).optional(),
+    contactPhone: z.string().trim().max(25).optional(),
+  })
+  .refine((data) => Object.keys(data).length > 0, {
+    message: "Provide at least one field to update",
+  });
 
 export type CreateRequestInput = z.infer<typeof createRequestSchema>;
 export type UpdateRequestInput = z.infer<typeof updateRequestSchema>;

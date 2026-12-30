@@ -17,7 +17,12 @@ function serializeUser(doc: Record<string, unknown>) {
     upazila: String(doc.upazila ?? ""),
     role: String(doc.role ?? "donor"),
     status: String(doc.status ?? "active"),
-    lastDonationDate: String(doc.lastDonationDate ?? ""),
+    lastDonationDate:
+      doc.lastDonationDate instanceof Date
+        ? doc.lastDonationDate.toISOString().slice(0, 10)
+        : typeof doc.lastDonationDate === "string"
+          ? doc.lastDonationDate
+          : "",
     isAvailable: doc.isAvailable !== false,
     createdAt: doc.createdAt ?? null,
   };
