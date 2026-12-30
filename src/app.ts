@@ -6,6 +6,7 @@ import { env } from "./config/env.js";
 import { connectDB, getDB } from "./config/db.js";
 import { authCheckRouter } from "./modules/auth/auth.route.js";
 import { contactRouter } from "./modules/contact/contact.route.js";
+import { requestRouter } from "./modules/request/request.route.js";
 
 export const app = express();
 
@@ -79,6 +80,9 @@ app.use("/api/auth-check", authCheckRouter);
 
 // Public contact form (Zod-validated, no auth required)
 app.use("/api/contact", contactRouter);
+
+// Donation requests CRUD (public pending + authenticated management)
+app.use("/api/requests", requestRouter);
 
 // 404 handler
 app.use((req: Request, res: Response) => {
