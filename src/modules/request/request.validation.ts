@@ -45,3 +45,9 @@ export const updateRequestSchema = createRequestSchema.partial().refine(
 
 export type CreateRequestInput = z.infer<typeof createRequestSchema>;
 export type UpdateRequestInput = z.infer<typeof updateRequestSchema>;
+
+export const updateStatusSchema = z.object({
+  status: z.enum(DONATION_STATUSES),
+});
+
+export type UpdateStatusInput = z.infer<typeof updateStatusSchema>;
