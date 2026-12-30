@@ -7,6 +7,8 @@ import { connectDB, getDB } from "./config/db.js";
 import { authCheckRouter } from "./modules/auth/auth.route.js";
 import { contactRouter } from "./modules/contact/contact.route.js";
 import { requestRouter } from "./modules/request/request.route.js";
+import { userRouter } from "./modules/user/user.route.js";
+import { adminRouter } from "./modules/admin/admin.route.js";
 
 export const app = express();
 
@@ -83,6 +85,12 @@ app.use("/api/contact", contactRouter);
 
 // Donation requests CRUD (public pending + authenticated management)
 app.use("/api/requests", requestRouter);
+
+// Authenticated user profile management
+app.use("/api/users", userRouter);
+
+// Admin-only user management
+app.use("/api/admin", adminRouter);
 
 // 404 handler
 app.use((req: Request, res: Response) => {
