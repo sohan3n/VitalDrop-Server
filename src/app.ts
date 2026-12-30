@@ -11,6 +11,7 @@ import { userRouter } from "./modules/user/user.route.js";
 import { adminRouter } from "./modules/admin/admin.route.js";
 import { donorRouter } from "./modules/donor/donor.route.js";
 import { statsRouter } from "./modules/stats/stats.route.js";
+import { fundingRouter } from "./modules/funding/funding.route.js";
 
 export const app = express();
 
@@ -99,6 +100,12 @@ app.use("/api/donors", donorRouter);
 
 // Admin & Volunteer dashboard statistics & charts
 app.use("/api/dashboard", statsRouter);
+
+// Ensure this sits next to app.use(express.json()):
+app.use(express.urlencoded({ extended: true }));
+
+// Mount route:
+app.use("/api/fundings", fundingRouter);
 
 // 404 handler
 app.use((req: Request, res: Response) => {
